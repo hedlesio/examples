@@ -340,3 +340,68 @@ compiler. The generator dependencies are only installed when regenerating, not a
 - [Development API docs](https://api-dev.hedles.io/docs)
 
 MIT
+
+## Two-admin wallet export directly through Turnkey
+
+This recovery drill uses two P-256 API keys belonging to **different customer admins**.
+It calls Turnkey directly. It needs no Hedles session, gateway or Hedles signature during export.
+Use an empty test wallet and disposable credentials. The command holds both signing keys in one
+process for the drill. For independent human approvals, keep the keys on separate devices and
+have each admin verify the wallet and recipient public key independently.
+
+### Prerequisites
+
+The existing root quorum must authorize the policy **before** an outage. A standard Hedles
+co-signed organization requires Hedles and the customer root for that setup. Adding an admin
+alone does not enable export. Coordinate setup first. An unrecognized policy can block normal
+Hedles wallet operations. This command never changes policies or root membership.
+
+The following Turnkey policy template grants one wallet export path to two named customer
+users who must both still have the admin tag. Replace all placeholders with Turnkey IDs.
+Use two distinct customer user IDs and exclude the platform user.
+
+```json
+{
+  "policyName": "customer-two-admin-wallet-export",
+  "effect": "EFFECT_ALLOW",
+  "condition": "activity.kind == 'EXPORT_WALLET' && wallet.id == '<WALLET_ID>'",
+  "consensus": "approvers.any(user, user.id == '<ADMIN_1_ID>' && user.tags.contains('<ADMIN_TAG_ID>')) && approvers.any(user, user.id == '<ADMIN_2_ID>' && user.tags.contains('<ADMIN_TAG_ID>'))"
+}
+```
+
+This policy adds a route to export the **entire HD wallet**. Anyone who decrypts it can
+control all derived accounts outside the original signing policies. The existing
+[Turnkey root quorum](https://docs.turnkey.com/features/users/root-quorum) retains its authority.
+Check for other policies that could permit export with fewer votes.
+
+### Run the drill
+
+Set each pair in the test process environment through your secret manager. Do not paste private
+keys into command arguments, share them with another admin or commit them.
+
+| First admin | Second admin |
+| --- | --- |
+| `ADMIN_1_API_PUBLIC_KEY` | `ADMIN_2_API_PUBLIC_KEY` |
+| `ADMIN_1_API_PRIVATE_KEY` | `ADMIN_2_API_PRIVATE_KEY` |
+
+Use compressed public keys and 32-byte private scalars in hex. Generate a separate P-256
+encryption key pair on the recovery device. Keep its private key there. Verify the uncompressed
+public key (130 hex characters starting with `04`) with both admins before running the command.
+
+```sh
+bun run export-wallet --organization-id "$TURNKEY_SUB_ORG_ID" \
+  --wallet-id "$TURNKEY_WALLET_ID" --target-public-key "$RECOVERY_PUBLIC_KEY" \
+  --output "$HOME/recovery.bundle"
+```
+
+The first key signs the [export request](https://docs.turnkey.com/api-reference/activities/export-wallet).
+The second key reads the pending activity, verifies its ID, fingerprint, organization, wallet,
+recipient key and first vote, then [approves the fingerprint](https://docs.turnkey.com/api-reference/activities/approve-activity).
+The example checks both votes and writes only the encrypted bundle to a new owner-only file.
+It prints the activity ID and output path. If the first request completes immediately,
+treat that as an actual export and investigate the policy before retrying.
+
+On the recovery device, use Turnkey's `decryptExportBundle` with the file contents as
+`exportBundle`, the recipient private key as `embeddedKey`, the same `organizationId` and
+`returnMnemonic: true`. Keep signature verification enabled. Verify a known wallet address
+at its original derivation path without logging or saving the recovery phrase.

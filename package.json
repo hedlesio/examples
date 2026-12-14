@@ -14,6 +14,7 @@
     "claim": "bun examples/claim-tenant.ts",
     "session": "bun examples/get-session.ts",
     "wallet": "bun examples/create-wallet.ts",
+    "export-wallet": "bun examples/export-wallet.ts",
     "payin": "bun examples/create-payin.ts",
     "payout": "bun examples/create-payout.ts",
     "receive-evm": "bun examples/receive-evm.ts",
