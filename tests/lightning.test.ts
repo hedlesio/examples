@@ -31,11 +31,11 @@ function round(id: string): SigningRequest {
 function payout(status: PayoutStatus, signingRequests: SigningRequest[] = []): PayoutResponse {
   return {
     id: "payout-ln",
+    swapId: null,
     chain: "lightning",
     asset: "BTC",
     fromAddress: "sprt1wallet",
     additionalFromAddresses: [],
-    toAddress: null,
     invoice,
     paymentHash,
     amount: "1000",
@@ -71,7 +71,6 @@ function payin(status: PayinResponse["status"]): PayinResponse {
     amount: status === "confirmed" ? "1000" : null,
     txHash: null,
     confirmations: 0,
-    classification: "matched",
     createdAt: "2026-11-06T00:00:00.000Z",
     confirmedAt: null,
     expiresAt: "2026-12-06T00:00:00.000Z",
